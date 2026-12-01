@@ -4,7 +4,7 @@
   const state = {
     datasets: [], activeId: null, builderId: null, selected: [], filters: [], filterLogic: 'AND',
     sortField: '', sortOrder: 'asc', exports: JSON.parse(localStorage.getItem('tdes_exports') || '[]'),
-    templates: JSON.parse(localStorage.getItem('tdes_templates') || '[]')
+    templates: JSON.parse(localStorage.getItem('tdes_templates') || '[]'), connectorToken: '', connectorReady: false, connectorPort: 9000, backupSelection: null, backupScan: null, workingBackup: null
   };
   const entityTags = new Set([
     'VOUCHER','LEDGER','GROUP','STOCKITEM','STOCKGROUP','STOCKCATEGORY','UNIT','GODOWN','COSTCENTRE','COSTCATEGORY',
@@ -163,6 +163,135 @@
     if (added) showToast(`${added} data source(s) are ready to explore.`);
   }
 
+  const localConnectorBase = 'http://127.0.0.1:8765';
+  function setConnectorStatus(message, kind='') {
+    const el=$('connectorStatus'); if(!el)return;
+    el.className=`connector-status ${kind}`.trim();
+    el.innerHTML=`<span class="status-dot"></span>${escapeText(message)}`;
+  }
+  async function localConnectorFetch(path, options={}) {
+    const init={...options,mode:'cors',cache:'no-store'};
+    // Chrome 142+ asks for permission before a public HTTPS site can contact localhost.
+    // targetAddressSpace identifies this request as loopback where supported.
+    init.targetAddressSpace='loopback';
+    return fetch(new Request(`${localConnectorBase}${path}`,init));
+  }
+  async function connectorPost(path, payload={}) {
+    const token=$('connectorToken').value.trim();
+    if(!token) throw new Error('Start the Windows connector and paste its pairing code first.');
+    const resp=await localConnectorFetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-TDE-Token':token},body:JSON.stringify(payload)});
+    const data=await resp.json().catch(()=>({}));
+    if(!resp.ok||!data.ok) throw new Error(data.error||`Local connector returned HTTP ${resp.status}.`);
+    return data;
+  }
+  function setBackupText(message, kind='') {
+    const el=$('backupSelection'); if(!el)return;
+    el.className=`backup-selection ${kind}`.trim(); el.textContent=message;
+  }
+  async function pickBackup(kind) {
+    try {
+      setBackupText(kind==='folder'?'Opening a Windows folder picker…':'Opening a Windows backup-file picker…');
+      const data=await connectorPost('/api/backup/pick',{kind});
+      if(data.cancelled){setBackupText('Selection cancelled. Choose a backup folder or archive when ready.');return;}
+      state.backupSelection={path:data.path,kind:data.kind,name:data.name};state.backupScan=null;state.workingBackup=null;
+      $('scanBackupBtn').disabled=false;$('prepareBackupBtn').disabled=true;$('backupScanResult').innerHTML='';$('backupNextSteps').innerHTML='';
+      setBackupText(`${data.kind==='folder'?'Folder':'Backup archive'} selected: ${data.path}`,'');
+    } catch(err){setBackupText(err.message||'Could not select the backup.','backup-warning');}
+  }
+  async function scanBackup() {
+    if(!state.backupSelection)return;
+    $('scanBackupBtn').disabled=true;$('backupScanResult').textContent='Scanning folder/file names on this PC…';
+    try {
+      const data=await connectorPost('/api/backup/scan',{path:state.backupSelection.path,kind:state.backupSelection.kind});
+      state.backupScan=data;state.workingBackup=null;$('prepareBackupBtn').disabled=false;
+      let html=`<div class="backup-scan-card"><strong>${escapeText(data.summary||'Backup scan complete')}</strong><div class="backup-stat-row">`;
+      (data.stats||[]).forEach(x=>html+=`<span class="backup-stat">${escapeText(x)}</span>`);
+      html+='</div>';
+      if(data.companyFolders&&data.companyFolders.length){html+='<p><strong>Detected company folders:</strong> '+data.companyFolders.map(x=>`<code>${escapeText(x.name)}</code> (${escapeText(String(x.relevantFiles))} recognised files)`).join(' · ')+'</p>';}
+      if(data.fileTypes&&data.fileTypes.length){html+='<p><strong>Detected file types:</strong> '+data.fileTypes.map(escapeText).join(', ')+'</p>';}
+      if(data.warning)html+=`<div class="backup-warning">${escapeText(data.warning)}</div>`;
+      if(data.note)html+=`<p>${escapeText(data.note)}</p>`;
+      html+='</div>';$('backupScanResult').innerHTML=html;
+    } catch(err){$('backupScanResult').innerHTML=`<div class="backup-warning">${escapeText(err.message||'Backup scan failed.')}</div>`;}
+    finally{$('scanBackupBtn').disabled=false;}
+  }
+  async function prepareBackup() {
+    if(!state.backupSelection||!state.backupScan)return;
+    $('prepareBackupBtn').disabled=true;$('backupNextSteps').textContent='Creating a separate local working copy. The original backup will not be changed…';
+    try {
+      const data=await connectorPost('/api/backup/prepare',{path:state.backupSelection.path,kind:state.backupSelection.kind});
+      state.workingBackup=data;
+      if(data.kind==='folder'){
+        $('backupNextSteps').innerHTML=`<div class="backup-success"><strong>Working copy created.</strong><br>Working data path: <code>${escapeText(data.workingDataPath)}</code></div><ol><li>Click <strong>Open TallyPrime</strong>.</li><li>In TallyPrime, open <strong>Alt+Y → Data → Data Path</strong> (menu wording may vary by release).</li><li>Set the data path to the working path shown above and load the company.</li><li>Return here, paste the pairing code if needed, and click <strong>Test Tally connection</strong>.</li><li>Use the Tally data extraction section to import the required data.</li></ol><p>The original source folder has not been changed.</p>`;
+      } else {
+        $('backupNextSteps').innerHTML=`<div class="backup-success"><strong>Archive copied safely (${Number(data.archiveSegmentCount||1)} file segment(s)).</strong><br>Archive source folder: <code>${escapeText(data.archiveFolderPath)}</code><br>Restore destination: <code>${escapeText(data.restoreDataPath)}</code></div><ol><li>Click <strong>Open TallyPrime</strong>.</li><li>In TallyPrime, open <strong>Alt+Y → Data → Restore</strong> or <strong>Backup & Restore → Restore</strong>, depending on your release.</li><li>Select the copied archive from the source folder shown above.</li><li>Restore it to the destination shown above. Do not overwrite your live company.</li><li>Load the restored company, return here and click <strong>Test Tally connection</strong>.</li><li>Import the required Tally data and export it in your chosen format.</li></ol><p>TallyPrime performs the native restore; this tool does not decode or rewrite archive contents.</p>`;
+      }
+      showToast('A separate working copy was prepared on this PC.');
+    } catch(err){$('backupNextSteps').innerHTML=`<div class="backup-warning">${escapeText(err.message||'Could not create working copy.')}</div>`;$('prepareBackupBtn').disabled=false;}
+  }
+  async function launchTally() {
+    try { const data=await connectorPost('/api/launch-tally',{});setBackupText(data.message||'TallyPrime launch requested.');showToast('Tally launch request sent.'); }
+    catch(err){setBackupText(err.message||'Could not launch TallyPrime.','backup-warning');}
+  }
+
+  async function checkTallyConnector() {
+    const token=$('connectorToken').value.trim();
+    const port=Number($('tallyPort').value||9000);
+    if(!token){setConnectorStatus('Paste the local pairing code displayed in the Windows connector window.','bad');return;}
+    if(!Number.isInteger(port)||port<1||port>65535){setConnectorStatus('Enter a valid Tally HTTP port (normally 9000).','bad');return;}
+    setConnectorStatus('Checking the local connector and asking Tally for a read-only ledger list…');
+    $('connectorCheckBtn').disabled=true;
+    try {
+      const resp=await localConnectorFetch('/api/check',{method:'POST',headers:{'Content-Type':'application/json','X-TDE-Token':token},body:JSON.stringify({tallyPort:port})});
+      const data=await resp.json().catch(()=>({}));
+      if(!resp.ok||!data.ok)throw new Error(data.error||`Connector returned HTTP ${resp.status}.`);
+      state.connectorToken=token;state.connectorPort=port;state.connectorReady=true;
+      $('tallyImportBtn').disabled=false;
+      setConnectorStatus(`Connected to Tally at 127.0.0.1:${port}. ${data.ledgerCount||0} ledger record(s) detected. The currently loaded Tally company will be used.`, 'good');
+    } catch(err) {
+      state.connectorReady=false;state.connectorToken='';$('tallyImportBtn').disabled=true;
+      let message=err.message||'Connection failed.';
+      if(message.includes('Failed to fetch')||message.includes('fetch')) message='Could not reach the local connector. Confirm it is running, allow Local/Loopback Network access for this website in Chrome, and try again.';
+      setConnectorStatus(message,'bad');
+    } finally {$('connectorCheckBtn').disabled=false;}
+  }
+  function dateForTally(value) {
+    if(!value)return '';
+    const [y,m,d]=value.split('-').map(Number);
+    if(!y||!m||!d)return '';
+    const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return `${d}-${months[m-1]}-${y}`;
+  }
+  async function importFromTally() {
+    if(!state.connectorReady||!state.connectorToken){setConnectorStatus('Test the Tally connection first.','bad');return;}
+    const type=$('tallyExportType').value;
+    const fromDate=dateForTally($('tallyFromDate').value),toDate=dateForTally($('tallyToDate').value);
+    if(['dayBook','salesRegister','purchaseRegister','receiptRegister','paymentRegister','journalRegister'].includes(type)&&(!fromDate||!toDate)){setConnectorStatus('Select both From date and To date before importing Day Book vouchers.','bad');return;}
+    if(fromDate&&toDate&&new Date($('tallyFromDate').value)>new Date($('tallyToDate').value)){setConnectorStatus('From date cannot be later than To date.','bad');return;}
+    const labels={allMasters:'All masters',ledgers:'Ledger masters',groups:'Groups',stockItems:'Stock items',stockGroups:'Stock groups',stockCategories:'Stock categories',units:'Units of measure',godowns:'Godowns',costCentres:'Cost centres',voucherTypes:'Voucher types',dayBook:'Day Book vouchers',salesRegister:'Sales Register',purchaseRegister:'Purchase Register',receiptRegister:'Receipt Register',paymentRegister:'Payment Register',journalRegister:'Journal Register',trialBalance:'Trial Balance'};
+    $('tallyImportBtn').disabled=true;$('tallyImportMessage').textContent=`Requesting ${labels[type]} from the company currently open in Tally…`;
+    try {
+      const resp=await localConnectorFetch('/api/export',{method:'POST',headers:{'Content-Type':'application/json','X-TDE-Token':state.connectorToken},body:JSON.stringify({type,tallyPort:state.connectorPort,fromDate,toDate})});
+      const body=await resp.text();
+      if(!resp.ok){let detail=body;try{detail=JSON.parse(body).error||body;}catch{}throw new Error(detail||`Tally export failed (HTTP ${resp.status}).`);}
+      if(!body.trim())throw new Error('Tally returned an empty response. Check that the company is open and try again.');
+      const ds=parseTallyXml(body,`Live Tally · ${labels[type]}`);
+      const usable=ds.filter(d=>d.records.length&&d.fields.length);
+      if(!usable.length)throw new Error('Tally responded, but no repeated data records were found in this report. Try another data type or verify the report in Tally.');
+      state.datasets.push(...usable);
+      if(!state.activeId)state.activeId=usable[0].id;
+      if(!state.builderId)state.builderId=usable[0].id;
+      renderAll();
+      const total=usable.reduce((n,d)=>n+d.records.length,0);
+      $('tallyImportMessage').textContent=`Imported ${total.toLocaleString('en-IN')} record(s) across ${usable.length} data source(s) from Tally. Data was returned directly to this browser.`;
+      setConnectorStatus(`Tally connection active at 127.0.0.1:${state.connectorPort}.`, 'good');
+      showToast(`${labels[type]} imported from Tally.`);
+    } catch(err) {
+      $('tallyImportMessage').textContent=err.message||'Tally export failed.';
+      setConnectorStatus(err.message||'Tally export failed.','bad');
+    } finally {$('tallyImportBtn').disabled=!state.connectorReady;}
+  }
+
   function renderStats() {
     $('statSources').textContent=niceNumber(state.datasets.length);
     $('statRecords').textContent=niceNumber(countRecords());
@@ -280,7 +409,7 @@
     $('resultCount').textContent=niceNumber(rows.length);$('summaryColumns').textContent=state.selected.length;$('summaryTotal').textContent=niceNumber(ds?ds.records.length:0);$('summaryFilters').textContent=state.filters.length;
     $('builderPreviewCount').textContent=`${niceNumber(rows.length)} rows`;
     const cols=state.selected;renderTable($('builderTable'),rows,cols,'No records match the current filter conditions.');
-    const ready=!!ds&&state.selected.length>0;$('exportXlsxBtn').disabled=!ready;$('downloadCsvBtn').disabled=!ready;$('saveTemplateBtn').disabled=!ready;
+    const ready=!!ds&&state.selected.length>0;$('exportXlsxBtn').disabled=!ready;$('downloadCsvBtn').disabled=!ready;$('exportJsonBtn').disabled=!ready;$('downloadJsonBtn').disabled=!ready;$('saveTemplateBtn').disabled=!ready;
   }
   function renderBuilder() {
     const ds=byId(state.builderId);syncBuilderSourceOptions();
@@ -307,6 +436,24 @@
     const csv='\uFEFF'+[headers.map(esc).join(','),...out.map(r=>headers.map(h=>esc(r[h])).join(','))].join('\r\n');
     downloadBlob(csv,'text/csv;charset=utf-8',makeFilename(ds.name,'csv'));
     recordExport('CSV',makeFilename(ds.name,'csv'),rows.length,ds.name);showToast('CSV export generated in your browser.');
+  }
+  function downloadJson() {
+    const {ds,rows,out,cols}=exportRows();if(!ds||!cols.length)return;
+    const payload={
+      application:'Tally Data Extraction Studio',
+      formatVersion:'1.2',
+      source:ds.source,
+      dataSource:ds.name,
+      recordCount:rows.length,
+      exportedAt:new Date().toISOString(),
+      filters:state.filters.map(f=>({field:f.field,operator:opLabels[f.op],value:f.value})),
+      filterLogic:state.filterLogic,
+      sort:state.sortField?{field:state.sortField,order:state.sortOrder}:null,
+      records:out
+    };
+    const filename=makeFilename(ds.name,'json');
+    downloadBlob(JSON.stringify(payload,null,2),'application/json;charset=utf-8',filename);
+    recordExport('JSON',filename,rows.length,ds.name);showToast('JSON export generated in your browser.');
   }
   function downloadXlsx() {
     const {ds,rows,out,cols}=exportRows();if(!ds||!cols.length)return;
@@ -365,8 +512,13 @@
   $('addFilterBtn').addEventListener('click',()=>{const ds=byId(state.builderId);if(!ds||!ds.fields.length)return;state.filters.push({field:ds.fields[0],op:'contains',value:''});renderFilters();updateBuilderPreview();});
   $('sortField').addEventListener('change',e=>{state.sortField=decodeURIComponent(e.target.value);updateBuilderPreview();});
   $('sortOrder').addEventListener('change',e=>{state.sortOrder=e.target.value;updateBuilderPreview();});
-  $('exportXlsxBtn').addEventListener('click',downloadXlsx);$('downloadCsvBtn').addEventListener('click',downloadCsv);$('saveTemplateBtn').addEventListener('click',saveTemplate);
+  $('exportXlsxBtn').addEventListener('click',downloadXlsx);$('downloadCsvBtn').addEventListener('click',downloadCsv);$('exportJsonBtn').addEventListener('click',downloadJson);$('downloadJsonBtn').addEventListener('click',downloadJson);$('saveTemplateBtn').addEventListener('click',saveTemplate);
   $('clearHistoryBtn').addEventListener('click',()=>{if(confirm('Clear the export history saved in this browser?')){state.exports=[];saveLocal('tdes_exports',[]);renderHistory();renderStats();}});
+  $('pickBackupFolderBtn').addEventListener('click',()=>pickBackup('folder'));$('pickBackupArchiveBtn').addEventListener('click',()=>pickBackup('archive'));$('scanBackupBtn').addEventListener('click',scanBackup);$('prepareBackupBtn').addEventListener('click',prepareBackup);$('launchTallyBtn').addEventListener('click',launchTally);
+  $('connectorCheckBtn').addEventListener('click',checkTallyConnector);
+  $('tallyImportBtn').addEventListener('click',importFromTally);
+  $('connectorToken').addEventListener('input',()=>{state.connectorReady=false;state.connectorToken='';$('tallyImportBtn').disabled=true;setConnectorStatus('Pairing code changed. Test the connection again.');});
+  $('tallyPort').addEventListener('change',()=>{state.connectorReady=false;state.connectorToken='';$('tallyImportBtn').disabled=true;setConnectorStatus('Tally port changed. Test the connection again.');});
   $('mobileMenu').addEventListener('click',()=>$('sidebar').classList.toggle('open'));
   renderAll();
 })();

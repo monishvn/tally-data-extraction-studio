@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101b2d"><meta name="description" content="Private, browser-based Tally data extraction workspace">
+  <meta name="theme-color" content="#101b2d"><meta name="description" content="Private Tally data extraction workspace with a local Windows connector">
   <title>Tally Data Extraction Studio</title>
   <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png"><link rel="stylesheet" href="/static/style.css">
   <script defer src="/static/office.js"></script><script defer src="/static/app.js"></script>
@@ -20,16 +20,16 @@
       <button class="nav-item" data-view="history"><span class="nav-icon">◷</span> Export History</button>
     </nav>
     <div class="sidebar-spacer"></div>
-    <div class="sidebar-status"><span class="status-dot"></span><div><strong>Local processing</strong><small>Files stay in this browser</small></div></div>
+    <div class="sidebar-status"><span class="status-dot"></span><div><strong>Local processing</strong><small>Backup and extracts stay on this PC</small></div></div>
     <form method="post" action="/logout"><button class="nav-item logout-button" type="submit"><span class="nav-icon">↪</span> Sign out</button></form>
-    <div class="sidebar-version">READ-ONLY WORKSPACE · V1.0</div>
+    <div class="sidebar-version">READ-ONLY WORKSPACE · V1.2</div>
   </aside>
 
   <main class="main-panel">
-    <header class="topbar"><button class="mobile-menu" id="mobileMenu" aria-label="Toggle navigation">☰</button><div class="breadcrumbs"><span>Workspace</span><span class="crumb-slash">/</span><strong id="pageTitle">Dashboard</strong></div><div class="topbar-right"><span class="secure-pill"><span class="status-dot"></span> Browser-only processing</span><span class="avatar">TD</span></div></header>
+    <header class="topbar"><button class="mobile-menu" id="mobileMenu" aria-label="Toggle navigation">☰</button><div class="breadcrumbs"><span>Workspace</span><span class="crumb-slash">/</span><strong id="pageTitle">Dashboard</strong></div><div class="topbar-right"><span class="secure-pill"><span class="status-dot"></span> Local data processing</span><span class="avatar">TD</span></div></header>
 
     <section class="view active" id="view-dashboard">
-      <div class="page-heading"><div><div class="eyebrow">OVERVIEW</div><h1>Good to see you.</h1><p class="muted">Bring in a Tally export or spreadsheet to start exploring your data.</p></div><button class="btn btn-primary" id="startImportBtn">＋ Import data</button></div>
+      <div class="page-heading"><div><div class="eyebrow">OVERVIEW</div><h1>Good to see you.</h1><p class="muted">Select a Tally backup folder or archive, then extract data through TallyPrime on this PC.</p></div><button class="btn btn-primary" id="startImportBtn">＋ Import data</button></div>
       <div class="stat-grid">
         <article class="stat-card"><div class="stat-label">Loaded data sources</div><div class="stat-value" id="statSources">0</div><div class="stat-foot">Available in this session</div><div class="stat-icon icon-blue">▦</div></article>
         <article class="stat-card"><div class="stat-label">Total records</div><div class="stat-value" id="statRecords">0</div><div class="stat-foot">Across loaded sources</div><div class="stat-icon icon-violet">≡</div></article>
@@ -37,14 +37,48 @@
         <article class="stat-card"><div class="stat-label">Exports this session</div><div class="stat-value" id="statExports">0</div><div class="stat-foot">Files generated in this browser</div><div class="stat-icon icon-amber">⇩</div></article>
       </div>
       <div class="dashboard-grid">
-        <section class="panel import-panel"><div class="panel-heading"><div><div class="eyebrow">DATA CONNECTION</div><h2>Import company data</h2><p class="muted">Choose a Tally XML export, Excel workbook or CSV file.</p></div><span class="tag tag-green">READ ONLY</span></div>
+        <section class="panel import-panel"><div class="panel-heading"><div><div class="eyebrow">DATA CONNECTION</div><h2>Import company data</h2><p class="muted">Import an existing XML, Excel or CSV extract, or use the local backup assistant below.</p></div><span class="tag tag-green">READ ONLY</span></div>
           <div class="drop-zone" id="dropZone"><div class="upload-symbol">↑</div><h3>Drop files here to get started</h3><p>or choose files from your computer</p><label class="btn btn-outline file-picker-label" for="fileInput">Browse files</label><input id="fileInput" type="file" accept=".xml,.csv,.xlsx,.xlsm" multiple hidden><div class="file-types">TALLY XML <span>·</span> XLSX <span>·</span> CSV <span>·</span> Up to 100 MB per file</div></div>
-          <div class="privacy-inline"><span class="privacy-dot"></span><span>Files are opened locally by your browser. They are not uploaded to the web server.</span></div>
+          <div class="privacy-inline"><span class="privacy-dot"></span><span>Selected XML, Excel and CSV files are read locally by your browser and are not uploaded to the web server.</span></div>
           <div id="importMessage" class="import-message" aria-live="polite"></div>
         </section>
-        <section class="panel guide-panel"><div class="eyebrow">GETTING STARTED</div><h2>From backup to spreadsheet</h2><div class="step-list"><div class="step"><span class="step-number">01</span><div><strong>Export from Tally</strong><p>For this version, export the required Tally report/data to XML from Tally, or use an existing XML backup export.</p></div></div><div class="step"><span class="step-number">02</span><div><strong>Explore available fields</strong><p>Choose a data source and inspect its columns and sample records.</p></div></div><div class="step"><span class="step-number">03</span><div><strong>Build and export</strong><p>Select columns, apply filters and download an Excel or CSV file.</p></div></div></div><div class="guide-note"><strong>Important:</strong> Raw proprietary Tally backup folders are not directly decoded by this first release. Use Tally's XML export interface.</div></section>
+        <section class="panel guide-panel"><div class="eyebrow">GETTING STARTED</div><h2>From backup to spreadsheet</h2><div class="step-list"><div class="step"><span class="step-number">01</span><div><strong>Select and copy the Tally backup</strong><p>Use the local Backup Assistant to scan the numbered company folders or native archive and create a safe working copy.</p></div></div><div class="step"><span class="step-number">02</span><div><strong>Open the working copy in TallyPrime</strong><p>Point TallyPrime to the copied folder or restore the copied archive, then load the company.</p></div></div><div class="step"><span class="step-number">03</span><div><strong>Connect, customise and export</strong><p>Connect to Tally, choose the available data, select columns and export Excel, CSV or JSON.</p></div></div></div><div class="guide-note"><strong>Read-only:</strong> The connector sends export requests only. It does not create, edit or delete Tally records.</div></section>
       </div>
-      <section class="panel recent-panel"><div class="panel-heading"><div><h2>Available data sources</h2><p class="muted">Imported files remain available only until you close or refresh this browser tab.</p></div><button class="text-button" data-go="explorer">Open Data Explorer →</button></div><div id="dashboardSources" class="empty-state compact-empty"><div class="empty-icon">▧</div><strong>No data imported yet</strong><span>Import a file to see its available data categories here.</span></div></section>
+      <section class="panel backup-assistant-panel">
+        <div class="panel-heading"><div><div class="eyebrow">TALLY BACKUP INPUT</div><h2>Select your Tally backup</h2><p class="muted">Choose a complete Tally data folder (with numbered company folders such as 10000) or a native Tally backup archive. Files are inspected and copied locally.</p></div><span class="tag tag-green">LOCAL PC ONLY</span></div>
+        <div class="backup-actions">
+          <button class="btn btn-outline" id="pickBackupFolderBtn">Choose backup folder</button>
+          <button class="btn btn-outline" id="pickBackupArchiveBtn">Choose backup archive</button>
+          <button class="btn btn-primary" id="scanBackupBtn" disabled>Scan selected backup</button>
+        </div>
+        <div id="backupSelection" class="backup-selection">No backup selected. Start the Windows connector and enter its pairing code below.</div>
+        <div id="backupScanResult" class="backup-scan-result" aria-live="polite"></div>
+        <div class="backup-actions backup-actions-secondary">
+          <button class="btn btn-primary" id="prepareBackupBtn" disabled>Make safe working copy</button>
+          <button class="btn btn-outline" id="launchTallyBtn">Open TallyPrime</button>
+        </div>
+        <div id="backupNextSteps" class="backup-next-steps" aria-live="polite"></div>
+        <p class="connector-footnote">The original backup is never changed. The helper only scans file names and copies the selected source. TallyPrime itself reads/restores the working copy; the extractor then reads the open company using Tally's read-only XML export interface.</p>
+      </section>
+
+      <section class="panel tally-connector-panel">
+        <div class="panel-heading"><div><div class="eyebrow">WINDOWS LOCAL CONNECTOR</div><h2>Connect directly to Tally</h2><p class="muted">Keep Tally running with the required company open, then start the connector on this computer.</p></div><span class="tag tag-green">READ ONLY</span></div>
+        <div class="connector-grid">
+          <label class="connector-field"><span>Local pairing code</span><input id="connectorToken" type="password" autocomplete="off" placeholder="Paste the code shown by the connector"></label>
+          <label class="connector-field connector-port"><span>Tally HTTP port</span><input id="tallyPort" type="number" min="1" max="65535" value="9000"></label>
+          <div class="connector-test-wrap"><button class="btn btn-primary" id="connectorCheckBtn">Test Tally connection</button></div>
+        </div>
+        <div id="connectorStatus" class="connector-status" role="status" aria-live="polite"><span class="status-dot"></span> Connector not checked. Start the Windows connector first.</div>
+        <div class="connector-import-row">
+          <label class="connector-field"><span>Data to import</span><select id="tallyExportType" class="form-select"><option value="allMasters">All masters</option><option value="ledgers">Ledger masters</option><option value="groups">Groups</option><option value="stockItems">Stock items</option><option value="stockGroups">Stock groups</option><option value="stockCategories">Stock categories</option><option value="units">Units of measure</option><option value="godowns">Godowns</option><option value="costCentres">Cost centres</option><option value="voucherTypes">Voucher types</option><option value="dayBook">Day Book / vouchers</option><option value="salesRegister">Sales Register</option><option value="purchaseRegister">Purchase Register</option><option value="receiptRegister">Receipt Register</option><option value="paymentRegister">Payment Register</option><option value="journalRegister">Journal Register</option><option value="trialBalance">Trial Balance</option></select></label>
+          <label class="connector-field"><span>From date (for vouchers/reports)</span><input id="tallyFromDate" class="search-input" type="date"></label>
+          <label class="connector-field"><span>To date (for vouchers/reports)</span><input id="tallyToDate" class="search-input" type="date"></label>
+          <div class="connector-import-button"><button class="btn btn-outline" id="tallyImportBtn" disabled>Import from Tally</button></div>
+        </div>
+        <p class="connector-footnote">The browser talks to the Windows connector over your PC's loopback connection. Tally records are returned to this browser and are not sent to the hosted application server. On first connection, Chrome may ask permission to access a local network service; choose Allow for this site.</p>
+        <div id="tallyImportMessage" class="import-message" aria-live="polite"></div>
+      </section>
+      <section class="panel recent-panel"><div class="panel-heading"><div><h2>Available data sources</h2><p class="muted">Extracted records are held in this browser session; backup files remain in their local working folder.</p></div><button class="text-button" data-go="explorer">Open Data Explorer →</button></div><div id="dashboardSources" class="empty-state compact-empty"><div class="empty-icon">▧</div><strong>No data imported yet</strong><span>Import a file to see its available data categories here.</span></div></section>
     </section>
 
     <section class="view" id="view-explorer">
@@ -55,21 +89,21 @@
     </section>
 
     <section class="view" id="view-builder">
-      <div class="page-heading"><div><div class="eyebrow">CUSTOM EXTRACTION</div><h1>Build your report</h1><p class="muted">Choose a source, select the fields you need and define your extraction criteria.</p></div><div class="heading-actions"><button class="btn btn-outline" id="saveTemplateBtn" disabled>Save template</button><button class="btn btn-primary" id="exportXlsxBtn" disabled>Export Excel ↓</button></div></div>
+      <div class="page-heading"><div><div class="eyebrow">CUSTOM EXTRACTION</div><h1>Build your report</h1><p class="muted">Choose a source, select the fields you need and define your extraction criteria.</p></div><div class="heading-actions"><button class="btn btn-outline" id="saveTemplateBtn" disabled>Save template</button><button class="btn btn-primary" id="exportXlsxBtn" disabled>Export Excel ↓</button><button class="btn btn-outline" id="exportJsonBtn" disabled>Export JSON ↓</button></div></div>
       <div class="builder-layout"><div class="builder-main">
         <section class="panel builder-section"><div class="section-title"><span class="section-number">1</span><div><h2>Choose data source</h2><p class="muted">Select the record type you want to extract.</p></div></div><select id="builderSource" class="form-select" disabled><option>No data sources loaded</option></select><div class="source-summary" id="builderSourceSummary">Import a file to begin.</div></section>
         <section class="panel builder-section"><div class="section-title"><span class="section-number">2</span><div><h2>Select and arrange columns</h2><p class="muted">Tick the fields to include. Rename headings and change their order.</p></div></div><div class="field-toolbar"><input class="search-input" id="fieldSearch" placeholder="Search available fields…"><button class="text-button" id="selectAllFields">Select all</button><button class="text-button" id="clearFields">Clear</button></div><div class="columns-builder"><div class="available-fields"><div class="mini-heading">AVAILABLE FIELDS</div><div id="availableFields" class="available-list"><div class="side-empty">Choose a data source first.</div></div></div><div class="selected-fields"><div class="mini-heading">SELECTED COLUMNS <span id="selectedCount">0</span></div><div id="selectedFields" class="selected-list"><div class="side-empty">No columns selected.</div></div></div></div></section>
         <section class="panel builder-section"><div class="section-title"><span class="section-number">3</span><div><h2>Filters and sorting</h2><p class="muted">Narrow down the records before exporting.</p></div></div><div class="filter-header"><strong>Filter conditions</strong><select id="filterLogic" class="compact-select"><option value="AND">Match ALL (AND)</option><option value="OR">Match ANY (OR)</option></select></div><div id="filterRows" class="filter-rows"><div class="side-empty">No filters applied. All records will be included.</div></div><button class="btn btn-outline btn-small" id="addFilterBtn" disabled>＋ Add condition</button><div class="sort-row"><label for="sortField">Sort records by</label><select id="sortField" class="form-select compact-form-select"><option value="">No sorting</option></select><select id="sortOrder" class="compact-select"><option value="asc">Ascending</option><option value="desc">Descending</option></select></div></section>
-        </div><aside class="builder-aside"><section class="panel preview-summary"><div class="eyebrow">LIVE SUMMARY</div><h2>Extraction preview</h2><div class="summary-number" id="resultCount">0</div><div class="summary-caption">records match your criteria</div><div class="summary-divider"></div><div class="summary-line"><span>Selected columns</span><strong id="summaryColumns">0</strong></div><div class="summary-line"><span>Available records</span><strong id="summaryTotal">0</strong></div><div class="summary-line"><span>Filters applied</span><strong id="summaryFilters">0</strong></div><button class="btn btn-primary full-width" id="downloadCsvBtn" disabled>Export CSV ↓</button><p class="tiny-note">Exports are generated in your browser and downloaded directly to this device.</p></section>
+        </div><aside class="builder-aside"><section class="panel preview-summary"><div class="eyebrow">LIVE SUMMARY</div><h2>Extraction preview</h2><div class="summary-number" id="resultCount">0</div><div class="summary-caption">records match your criteria</div><div class="summary-divider"></div><div class="summary-line"><span>Selected columns</span><strong id="summaryColumns">0</strong></div><div class="summary-line"><span>Available records</span><strong id="summaryTotal">0</strong></div><div class="summary-line"><span>Filters applied</span><strong id="summaryFilters">0</strong></div><button class="btn btn-primary full-width" id="downloadCsvBtn" disabled>Export CSV ↓</button><button class="btn btn-outline full-width" id="downloadJsonBtn" disabled>Export JSON ↓</button><p class="tiny-note">Exports are generated in your browser and downloaded directly to this device.</p></section>
           <section class="panel template-tip"><div class="tip-icon">✦</div><strong>Reuse your work</strong><p class="muted">Save your selected fields, column names and filters as a local template to use again in this browser.</p></section></aside></div>
       <section class="panel table-panel builder-preview"><div class="panel-heading"><div><h2>Filtered data preview</h2><p class="muted">Showing the first 100 matching records.</p></div><span class="count-chip" id="builderPreviewCount">0 rows</span></div><div class="table-wrap" id="builderTable"><div class="empty-state"><div class="empty-icon">▤</div><strong>Nothing to preview</strong><span>Import data and choose a data source to begin.</span></div></div></section>
     </section>
 
     <section class="view" id="view-templates"><div class="page-heading"><div><div class="eyebrow">YOUR CONFIGURATIONS</div><h1>Saved Templates</h1><p class="muted">Templates are stored locally in this browser, not on the application server.</p></div><button class="btn btn-outline" data-go="builder">Open custom extractor →</button></div><section class="panel"><div id="templateList" class="card-list empty-state"><div class="empty-icon">▤</div><strong>No saved templates</strong><span>Build a report and save its configuration to see it here.</span></div></section></div>
 
-    <section class="view" id="view-history"><div class="page-heading"><div><div class="eyebrow">DOWNLOAD LOG</div><h1>Export History</h1><p class="muted">A local record of files you have generated in this browser.</p></div><button class="btn btn-outline" id="clearHistoryBtn">Clear history</button></div><section class="panel"><div id="historyList" class="table-wrap"><div class="empty-state"><div class="empty-icon">◷</div><strong>No exports yet</strong><span>Your generated Excel and CSV files will be listed here.</span></div></div></section></div>
+    <section class="view" id="view-history"><div class="page-heading"><div><div class="eyebrow">DOWNLOAD LOG</div><h1>Export History</h1><p class="muted">A local record of files you have generated in this browser.</p></div><button class="btn btn-outline" id="clearHistoryBtn">Clear history</button></div><section class="panel"><div id="historyList" class="table-wrap"><div class="empty-state"><div class="empty-icon">◷</div><strong>No exports yet</strong><span>Your generated Excel, CSV and JSON files will be listed here.</span></div></div></section></div>
 
-    <footer class="main-footer"><span>© Tally Data Extraction Studio</span><span>Read-only · Browser-side processing · No file upload</span></footer>
+    <footer class="main-footer"><span>© Tally Data Extraction Studio</span><span>Read-only · Local processing · No accounting-data upload</span></footer>
   </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

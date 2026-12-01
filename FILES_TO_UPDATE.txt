@@ -1,0 +1,13 @@
+FULL REPLACEMENT PACKAGE CONTENTS
+
+Upload/commit the complete package directory contents to the existing GitHub repository, keeping folder structure. Important new/changed files include:
+- app.py
+- templates/app.html
+- static/app.js
+- static/style.css
+- START_TALLY_CONNECTOR.bat
+- windows_connector/TallyLocalConnector.ps1
+- README.md, USER_GUIDE.md, LOCAL_CONNECTOR_GUIDE.md, START_HERE.txt
+- render.yaml, Procfile, requirements.txt, Dockerfile, static/office.js, static/manifest.webmanifest and icon files remain included.
+
+Do not upload private passwords or Tally accounting backups to GitHub.

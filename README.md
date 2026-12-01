@@ -1,72 +1,43 @@
-# Tally Data Extraction Studio — Browser Edition (v1.0)
+# Tally Data Extraction Studio v1.2
 
-A password-protected Windows-browser application for read-only data exploration and spreadsheet extraction. The application server is used only for sign-in and serving the user interface. Selected accounting files are opened and processed by JavaScript in the user's browser; there is no file-upload endpoint in this project.
+A password-protected browser workspace with a Windows local backup assistant. Its only purpose is to extract data from a Tally company and export it in a user-selected layout.
 
-## What is included
+## What it does
 
-- Password-gated workspace using a shared access password.
-- Tally XML import with generic repeated-collection discovery and field flattening.
-- CSV and `.xlsx` / `.xlsm` worksheet import.
-- Data source explorer, field list and 100-row preview.
-- Custom column selection, column heading rename and column reordering.
-- AND / OR filters: equals, not equal, contains, not contains, starts/ends with, greater/less than, between, blank/not blank, in/not in list.
-- One-field ascending/descending sorting.
-- Excel export with `Extract` and `Extraction Info` worksheets.
-- CSV export.
-- Browser-local extraction templates and export history.
-- Mobile-responsive layout, intended for Windows desktop/laptop browsers.
+- Select a complete Tally data folder (including numbered company folders) or a native Tally backup archive using a Windows file/folder picker.
+- Scan names, extensions and file counts locally; detect `.900`, `.1800` and `.TSF` files without reading or rewriting their binary contents.
+- Make a separate working copy under `%LOCALAPPDATA%\TallyDataExtractionStudio\WorkingBackups`.
+- For a folder backup, point TallyPrime to the working data path. For a native backup archive, restore the copied archive through TallyPrime into the provided working destination.
+- Connect to the open company through TallyPrime's XML/HTTP export interface.
+- Extract available built-in collections/reports, inspect returned fields, select/rename/reorder columns, apply filters and sorting, then export XLSX, CSV or JSON.
 
-## Important scope limits
+## Important architecture limit
 
-This is a working first release, not the complete enterprise feature list in the project brief. Raw proprietary Tally company backup folders (including `.900` / `.tbk` style backups) are **not** decoded directly. Export the relevant data from Tally to XML first, then import that XML here. Direct Tally Prime / ERP 9 live connection is not included. XML structures differ by Tally report/export configuration; inspect the preview and reconcile totals against Tally before relying on an extraction.
+This product does not independently decode Tally's proprietary `.900`, `.1800`, `.TSF` or `.001` formats. Tally's own installed executable must open the working data or restore the archive. This is intentional: it protects source data and relies on Tally's native version-aware reader. A backup can only be opened by a TallyPrime release compatible with that backup; a higher-release migrated company may not open in an older release.
 
-The current release does not yet implement all predefined GST/ledger/outstanding/financial report modules, nested group subtotals, cross-table join logic, formula columns, voucher-to-inventory row-granularity reconciliation, company/financial-year comparison, or a comprehensive Tally backup decoder. The XML reader flattens nested fields into text/number columns; it does not claim accounting semantics for every XML tag. It may consolidate repeated child values within a parent row. Review the selected row level and reconcile debit/credit and quantities before using output for audit or statutory reporting.
+The application can only extract the objects/reports/fields returned by the connected Tally release and the selected report. Not every field exists in every release or company. Reconciliation of totals against Tally is required for audit use.
 
-The XLSX reader handles modern Office Open XML workbooks. Legacy binary `.xls` files are not supported. For imported Excel date-formatted cells, some date values may appear as Excel serial numbers; verify and format dates as needed. No macros are executed from `.xlsm` files.
+## Local privacy
 
-## Run locally (administrator / developer)
+- The web host serves the application and authenticates users. It does not receive backup paths, Tally XML payloads or accounting records.
+- The Windows connector binds to `127.0.0.1` only and requires a random pairing code per run.
+- The connector scans metadata and creates a working copy; it never edits/deletes source data.
+- Tally communication uses pre-defined `EXPORT` requests only. The connector does not expose import, create, alter or delete APIs.
+- All filtering and file generation are performed in the browser; exports download directly to the PC.
 
-Python 3.11 or 3.12 is recommended.
+## Deploy
 
-### Windows PowerShell
+The included `render.yaml` is designed for Render Blueprint deployment. Set `APP_PASSWORD` as a secret in Render. Keep `SECRET_KEY` generated by Render. The website URL can be kept unchanged when the existing Render service is redeployed from the updated repository.
 
-```powershell
-# 1. Extract this ZIP to a folder, for example C:\TallyDataStudio
-cd C:\TallyDataStudio
+## Windows user setup
 
-# 2. Create and activate a virtual environment
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+1. Install a TallyPrime release that can open the backup.
+2. Download/extract this package or its update files.
+3. Double-click `START_TALLY_CONNECTOR.bat` and keep its window open.
+4. Copy the one-time pairing code into the website.
+5. Use the local backup assistant to select and scan a folder/archive.
+6. Create the working copy. Follow the instructions shown for the selected type.
+7. Open the company in TallyPrime and enable HTTP Server (usually port 9000) in F1 Help > Settings > Advanced Configuration.
+8. Test connection from the website, import a data source and export the desired fields.
 
-# 3. Install the server packages
-python -m pip install -r requirements.txt
-
-# 4. Set secrets for this local test session (choose your own values)
-$env:APP_PASSWORD = "replace-with-your-own-long-password"
-$env:SECRET_KEY = "replace-with-a-long-random-secret"
-$env:COOKIE_SECURE = "false"
-
-# 5. Start the local web server
-python app.py
-```
-
-Open `http://127.0.0.1:8000` in Edge or Chrome. The local server is accessible only on your PC unless you deliberately expose it on your network. Stop it with `Ctrl+C`.
-
-## Hosted deployment
-
-See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md). The included `render.yaml` is configured for Render's free web service. Free services may spin down when idle and take longer to respond on the first visit after inactivity. See the provider's current plan details before use.
-
-## Privacy model
-
-- No import, export, preview, template or history data is sent to the Flask server.
-- The application JavaScript does not call an API to upload files; the file input/drag-drop handlers use the browser File API.
-- Records stay in the page's memory. Templates and export history are saved in the user's browser `localStorage` on that device/browser.
-- Exported XLSX/CSV files are created as browser-generated downloads.
-- The sign-in service receives only the password form submission, session cookie and normal web request metadata.
-- Anyone with the shared password can access the same portal. There are no individual user accounts or per-user activity logs in v1.
-
-Because Option B is a hosted link, an internet connection is required to open the link and sign in. Once the app is open, data extraction and file generation run locally in the browser; this is **not** a fully offline website available from a fresh browser session without internet.
-
-## Security notes
-
-Set strong, unique values for `APP_PASSWORD` and `SECRET_KEY`. Never commit `.env`, access passwords or secret keys to a repository. Use a private source repository and a host that provides HTTPS. Change the shared password by updating the hosting environment variable and redeploying/restarting the service. For several independent customers, use separate deployments/passwords or add a proper user-management system before distributing the link widely.
+See `USER_GUIDE.md`, `LOCAL_CONNECTOR_GUIDE.md` and `DEPLOYMENT_GUIDE.md`.
