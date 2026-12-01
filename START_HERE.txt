@@ -1,0 +1,25 @@
+TALLY DATA EXTRACTION STUDIO — BROWSER EDITION v1.0
+
+THIS IS OPTION B: a password-protected website for Windows browsers.
+END USERS DO NOT INSTALL A WINDOWS EXE. They open the private HTTPS link and enter the shared password.
+
+ADMINISTRATOR:
+1. Extract the ZIP file.
+2. Create a PRIVATE GitHub repository and upload these project files to its root.
+3. Deploy the repository on Render using the included render.yaml Blueprint.
+4. Set APP_PASSWORD in the deployment prompt; Render generates SECRET_KEY.
+5. Share the resulting HTTPS URL and password only with authorised users.
+See DEPLOYMENT_GUIDE.md for screenshots/menu steps and the full deployment checklist.
+
+END USERS:
+1. Open the HTTPS URL in Edge or Chrome on Windows.
+2. Enter the shared password.
+3. Import Tally XML, CSV, XLSX or XLSM.
+4. Explore fields, build filters/columns, and export XLSX or CSV.
+See USER_GUIDE.md for the steps.
+
+PRIVACY:
+The server handles sign-in and serves the app only. Selected accounting files are processed in the browser and are not uploaded to the server. The web link itself requires internet access when opening/signing in; the app is not a fully offline website.
+
+IMPORTANT INPUT LIMIT:
+Raw proprietary Tally company backup folders are not decoded by v1. Export required Tally reports/data to XML from Tally first. The sample file at examples/sample_tally_export.xml is for testing the interface only.
